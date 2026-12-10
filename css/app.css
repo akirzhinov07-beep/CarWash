@@ -267,3 +267,4 @@ html.lite .head{background:var(--bg)}
 .ava{flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--brand-soft);color:var(--brand);display:inline-grid;place-items:center;font-weight:700;font-size:14px}
 .ava.big{width:56px;height:56px;font-size:22px}
 .ava img{width:100%;height:100%;object-fit:cover;display:block}
+.cl-link{color:inherit;text-decoration:underline;text-decoration-color:var(--brand);text-underline-offset:3px}

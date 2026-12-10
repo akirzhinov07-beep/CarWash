@@ -144,6 +144,7 @@ const recView = {
 
 /* ================= ЗАПИСИ ================= */
 const bk = { day: dkey(new Date()) };
+const cname = b => b.client_id ? `<a href="#" class="cl-link" data-act="openCard" data-id="${b.client_id}"><b>${esc(b.client_name)}</b></a>` : `<b>${esc(b.client_name)}</b>`;
 const admBtns = b => isAdmin() ? `<div class="row" style="margin-top:6px;justify-content:flex-end"><button class="btn sm" data-act="editBooking" data-id="${b.id}">Изменить</button><button class="btn sm danger" data-act="delBooking" data-id="${b.id}">Удалить</button></div>` : '';
 const statusCtl = b => b.status==='pending'
   ? `<select data-change="setStatus" data-id="${b.id}" style="min-width:150px;width:auto"><option value="pending">Ожидает</option><option value="done">Выполнено</option><option value="cancelled">Отказался</option></select>${admBtns(b)}`
@@ -155,12 +156,12 @@ const bookingsView = {
       <input type="date" value="${bk.day}" data-change="setDay" style="width:auto"><button class="btn sm" data-act="dayShift" data-d="1">→</button>
       <button class="btn sm" data-act="dayToday">Сегодня</button></div></div>
     ${list.length? `<div class="mcards">${list.map(b=>`<div class="mcard"><div class="mrow"><b class="num">${new Date(b.starts_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</b>${statusCtl(b)}</div>
-      <div><b>${esc(b.client_name)}</b> · <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>${waLink(b.phone)}</div><div>${carLine(b)}</div>
+      <div>${cname(b)} · <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a>${waLink(b.phone)}</div><div>${carLine(b)}</div>
       <div class="muted small">${(b.services||[]).map(s=>esc(s.name)).join(', ')}${b.comment?` · 💬 ${esc(b.comment)}`:''}</div>
       <div class="mrow"><span class="muted small">${staffName(b.staff_id)}</span><span style="text-align:right"><b class="num">${money(b.total)}</b><br>${priceTag(b)}</span></div></div>`).join('')}</div>
     <div class="tablewrap dtonly"><table><thead><tr><th>Время</th><th>Клиент</th><th>Авто</th><th>Услуги</th><th>Сотрудник</th><th class="right">Сумма</th><th>Статус</th></tr></thead><tbody>
     ${list.map(b=>`<tr><td class="num">${new Date(b.starts_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</td>
-      <td><b>${esc(b.client_name)}</b><br><span class="muted small">${esc(b.phone)}</span>${waLink(b.phone)}${b.comment?`<br><span class="muted small">💬 ${esc(b.comment)}</span>`:''}</td>
+      <td>${cname(b)}<br><span class="muted small">${esc(b.phone)}</span>${waLink(b.phone)}${b.comment?`<br><span class="muted small">💬 ${esc(b.comment)}</span>`:''}</td>
       <td>${carLine(b)}</td><td>${(b.services||[]).map(s=>esc(s.name)).join(', ')}</td><td>${staffName(b.staff_id)}</td>
       <td class="right num">${money(b.total)}<br>${priceTag(b)}</td>
       <td>${statusCtl(b)}</td></tr>`).join('')}
@@ -625,6 +626,8 @@ async function cardRefresh(){
   if(need.length){ try{ Object.assign(card.urls, await db.photoUrls(need)); }catch(e){ toast(e.message,true); } const g=$('#photogrid'); if(g) g.innerHTML=photoGrid(); avFill(); }
 }
 A.openCard = async el => {
+  if(!carsOn()) throw new Error('Карточка клиента не подключена: выполните supabase/cars.sql');
+  if(!S.data.clients.some(x=>x.id===+el.dataset.id)) throw new Error(S.data._clientsLoading ? 'Клиенты ещё загружаются, повторите через несколько секунд' : 'Клиент не найден (возможно, удалён)');
   card.id=+el.dataset.id; card.edit=null; card.loading=true; const m=modal('<div id="cardbox"></div>'); m.firstElementChild.classList.add('wide'); cardRefresh();
   try{ const ph=await db.listWhere('client_photos','client_id',card.id); S.data.client_photos=S.data.client_photos.filter(p=>p.client_id!==card.id).concat(ph); }catch(e){ toast(e.message,true); }
   card.loading=false; cardRefresh();
