@@ -78,7 +78,11 @@ document.documentElement.classList.add('lite'); // анимации отключ
 window.addEventListener('offline',()=>toast('Нет связи с интернетом. Запись не сохранится, пока связь не вернётся',true));
 window.addEventListener('online',()=>toast('Связь восстановлена'));
 document.addEventListener('change', async e => { const el=e.target.closest('[data-change]'); if(el){ try{ await views.actions[el.dataset.change](el,e);}catch(err){toast(err.message,true);} } });
-document.addEventListener('submit', async e => { const f=e.target.closest('[data-form]'); if(!f) return; e.preventDefault(); try{ await views.actions[f.dataset.form](f,e);}catch(err){toast(err.message,true);} });
+document.addEventListener('submit', async e => { const f=e.target.closest('[data-form]'); if(!f) return; e.preventDefault();
+  if(f.dataset.busy) return; // защита от двойного нажатия: на слабой сети запись сохранялась много раз
+  f.dataset.busy='1'; const bs=[...f.querySelectorAll('button:not([type=button])')]; bs.forEach(x=>x.disabled=true);
+  try{ await views.actions[f.dataset.form](f,e);}catch(err){toast(err.message,true);}
+  finally{ delete f.dataset.busy; bs.forEach(x=>x.disabled=false); } });
 
 (async () => {
   try{ S.user = await db.session(); }catch{ S.user = null; }

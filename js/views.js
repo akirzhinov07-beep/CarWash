@@ -144,9 +144,10 @@ const recView = {
 
 /* ================= ЗАПИСИ ================= */
 const bk = { day: dkey(new Date()) };
+const admBtns = b => isAdmin() ? `<div class="row" style="margin-top:6px;justify-content:flex-end"><button class="btn sm" data-act="editBooking" data-id="${b.id}">Изменить</button><button class="btn sm danger" data-act="delBooking" data-id="${b.id}">Удалить</button></div>` : '';
 const statusCtl = b => b.status==='pending'
-  ? `<select data-change="setStatus" data-id="${b.id}" style="min-width:150px;width:auto"><option value="pending">Ожидает</option><option value="done">Выполнено</option><option value="cancelled">Отказался</option></select>`
-  : `<span class="pill ${STATUS[b.status][1]}">${STATUS[b.status][0]}</span>${b.pay_type?`<br><span class="muted small">${PAY[b.pay_type]}</span>`:''}`;
+  ? `<select data-change="setStatus" data-id="${b.id}" style="min-width:150px;width:auto"><option value="pending">Ожидает</option><option value="done">Выполнено</option><option value="cancelled">Отказался</option></select>${admBtns(b)}`
+  : `<span class="pill ${STATUS[b.status][1]}">${STATUS[b.status][0]}</span>${b.pay_type?`<br><span class="muted small">${PAY[b.pay_type]}</span>`:''}${admBtns(b)}`;
 const bookingsView = {
   html(){
     const list = S.data.bookings.filter(b=>dkey(b.starts_at)===bk.day).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
@@ -172,20 +173,30 @@ const cl = { q:'', limit:50, t:null };
 const cardBtn = c => carsOn() ? `<button class="btn sm" data-act="openCard" data-id="${c.id}">Авто и фото</button>` : '';
 function clList(){ return S.data.clients.filter(clientMatcher(cl.q)).reverse(); }
 function ordStat(){ const m=new Map(); for(const o of S.data.orders){ const k=digits(o.phone), v=m.get(k)||[0,0]; v[0]++; v[1]+=o.total; m.set(k,v); } return m; }
+const avPick = new Map();
+const avPath = id => { if(avPick.has(id) && S.data.client_photos.some(p=>p.path===avPick.get(id))) return avPick.get(id); const ph=S.data.client_photos.filter(p=>p.client_id===id); const v=ph.length?ph[Math.floor(Math.random()*ph.length)].path:null; if(v) avPick.set(id,v); return v; };
+const ava = (c, big) => { const p = avPath(c.id), u = p && card.urls[p], ini = esc((c.name||'?').trim().charAt(0).toUpperCase());
+  return `<span class="ava${big?' big':''}"${p&&!u?` data-p="${esc(p)}"`:''}>${u?`<img src="${esc(u)}" alt="">`:ini}</span>`; };
+async function avFill(){
+  const need=[...document.querySelectorAll('.ava[data-p]')]; const paths=[...new Set(need.map(e=>e.dataset.p))].filter(p=>!card.urls[p]).slice(0,60); if(!paths.length) return;
+  try{ Object.assign(card.urls, await db.photoUrls(paths)); }catch{ return; }
+  need.forEach(e=>{ const u=card.urls[e.dataset.p]; if(u){ e.innerHTML=`<img src="${esc(u)}" alt="" loading="lazy">`; e.removeAttribute('data-p'); } });
+}
 function clBody(){
   const all = clList(), shown = all.slice(0, cl.limit), st = isAdmin() ? ordStat() : null;
-  const rows = shown.length ? shown.map(c=>{ const [n,sum]=st?(st.get(digits(c.phone))||[0,0]):[0,0]; return `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.phone)}${waLink(c.phone)}</td><td>${carsText(c)}</td><td class="muted">${esc(c.note||'')}</td>
+  const rows = shown.length ? shown.map(c=>{ const [n,sum]=st?(st.get(digits(c.phone))||[0,0]):[0,0]; return `<tr><td><span class="avrow">${ava(c)}<b>${esc(c.name)}</b></span></td><td>${esc(c.phone)}${waLink(c.phone)}</td><td>${carsText(c)}</td><td class="muted">${esc(c.note||'')}</td>
     <td><input type="checkbox" title="Согласие на сообщения" data-change="togConsent" data-id="${c.id}"${c.marketing_ok?' checked':''}${hasMk()?'':' disabled'}></td>
     ${isAdmin()?`<td class="num">${n}</td><td class="num">${money(sum)}</td>`:''}<td class="right" style="white-space:nowrap">${cardBtn(c)}${isAdmin()?`<button class="btn sm" data-act="editClient" data-id="${c.id}">Изменить</button>`:''}</td></tr>`; }).join('')
     : `<tr><td colspan="8" class="empty">Никого не найдено</td></tr>`;
-  const cards = shown.length ? shown.map(c=>`<div class="mcard"><div class="mrow"><b>${esc(c.name)}</b><span class="row">${cardBtn(c)}${isAdmin()?`<button class="btn sm" data-act="editClient" data-id="${c.id}">Изменить</button>`:''}</span></div>
+  const cards = shown.length ? shown.map(c=>`<div class="mcard"><div class="mrow"><span class="avrow">${ava(c)}<b>${esc(c.name)}</b></span><span class="row">${cardBtn(c)}${isAdmin()?`<button class="btn sm" data-act="editClient" data-id="${c.id}">Изменить</button>`:''}</span></div>
     <div><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${waLink(c.phone)}</div><div>${carsText(c)}</div>
     <label class="check" style="margin:4px 0"><input type="checkbox" data-change="togConsent" data-id="${c.id}"${c.marketing_ok?' checked':''}${hasMk()?'':' disabled'}><span class="small">Согласен на сообщения</span></label>${c.note?`<div class="muted small">${esc(c.note)}</div>`:''}</div>`).join('') : '<div class="card empty">Никого не найдено</div>';
   const foot = all.length ? `<div class="clfoot"><span class="muted small">Показано ${shown.length} из ${all.length}${all.length>shown.length?'. Остальных найдите через поиск.':''}</span>${all.length>shown.length?'<button class="btn" data-act="clMore">Показать ещё</button>':''}</div>` : '';
   return { rows, cards, foot };
 }
-function clUpdate(){ const b=clBody(), r=$('#clrows'); if(!r) return; r.innerHTML=b.rows; const m=$('#clcards'); if(m) m.innerHTML=b.cards; const f=$('#clfoot'); if(f) f.innerHTML=b.foot; }
+function clUpdate(){ const b=clBody(), r=$('#clrows'); if(!r) return; r.innerHTML=b.rows; const m=$('#clcards'); if(m) m.innerHTML=b.cards; const f=$('#clfoot'); if(f) f.innerHTML=b.foot; avFill(); }
 const clientsView = {
+  after(){ avFill(); },
   html(){ return `${S.data._carsMissing?'<div class="card" style="margin-bottom:14px;border-color:var(--warn)"><b>Фото и несколько авто ещё не подключены.</b><p class="muted small" style="margin-top:6px">Откройте в репозитории файл <code>supabase/cars.sql</code>, вставьте в Supabase → SQL Editor и нажмите Run. Затем обновите страницу.</p></div>':''}<div class="head"><h2>Клиенты</h2><div class="row">${isAdmin()&&carsOn()?'<button class="btn" data-act="impOpen">Импорт контактов</button>':''}<button class="btn primary" data-act="newClient">+ Новый клиент</button></div></div>
     <input data-input="clSearch" placeholder="ФИО, телефон, авто или 3 цифры гос. номера" value="${esc(cl.q)}" style="margin-bottom:14px;max-width:460px">
     ${(()=>{ cl.b=S.data._clientsLoading?{rows:'<tr><td colspan="8" class="empty">Загружаем клиентов…</td></tr>',cards:'<div class="card empty">Загружаем клиентов…</div>',foot:''}:clBody(); return ''; })()}<div class="mcards" id="clcards">${cl.b.cards}</div>
@@ -336,6 +347,52 @@ A.setStatus = async el => {
   m.addEventListener('mousedown', e=>{ if(e.target===m) S.render(); });
 };
 A.closeModal = el => { el.closest('.overlay').remove(); S.render(); };
+/* --- админ: правка и удаление записей (в т.ч. выполненных) --- */
+A.delBooking = async el => {
+  const b = S.data.bookings.find(x=>x.id===+el.dataset.id); if(!b) return;
+  if(!confirm(`Удалить запись «${b.client_name}, ${b.car||''}» на ${money(b.total)}?${b.status==='done'?'\nВыполненный заказ тоже удалится из аналитики.':''}\nЭто нельзя отменить.`)) return;
+  for(const o of S.data.orders.filter(x=>x.booking_id===b.id)) await db.remove('orders',o.id);
+  S.data.orders = S.data.orders.filter(x=>x.booking_id!==b.id);
+  await db.remove('bookings',b.id); S.data.bookings = S.data.bookings.filter(x=>x.id!==b.id);
+  toast('Запись удалена'); S.render();
+};
+const edCalcNow = f => { const ids=[...f.querySelectorAll('[name=svc]:checked')].map(x=>+x.value), lst=ids.reduce((t,id)=>t+(bySvc(id)?.price||0),0);
+  return { ids, lst, c: calc(lst, f.disc?.value, f.gift?.checked) }; };
+A.edCalc = el => { const f=el.closest('form'); if(f.gift) f.disc.disabled=f.gift.checked; $('#edtot').textContent = money(edCalcNow(f).c.total); };
+A.editBooking = el => {
+  const b = S.data.bookings.find(x=>x.id===+el.dataset.id); if(!b) return;
+  const have = new Set((b.services||[]).map(x=>x.id)), all = S.data.services.filter(x=>x.active||have.has(x.id));
+  const m = modal(`<h3>Изменить запись</h3><p class="muted">${esc(b.client_name)} · ${esc(b.car||'')}</p>
+  <form data-form="saveBookingEdit" data-id="${b.id}">
+    <div class="cat">Услуги</div><div class="chips" style="margin-bottom:10px">${all.map(x=>`<label class="chip${have.has(x.id)?' on':''}" style="cursor:pointer"><input type="checkbox" name="svc" value="${x.id}" data-change="edChip"${have.has(x.id)?' checked':''} style="display:none">${esc(x.name)}<small>${money(x.price)}</small></label>`).join('')}</div>
+    ${payOn()?`<div class="f2"><label class="field"><span>Скидка, ₽</span><input name="disc" type="number" min="0" inputmode="numeric" value="${b.discount||''}" data-input="edCalc"${b.gift?' disabled':''}></label>
+      <label class="check" style="align-self:end;margin-bottom:12px"><input type="checkbox" name="gift" data-change="edCalc"${b.gift?' checked':''}><span>🎁 Мойка в подарок</span></label></div>`:''}
+    <div class="total"><span class="muted">Итого</span><b id="edtot" class="num">${money(b.total)}</b></div>
+    ${b.status==='done'?`<div class="field"><span>Тип оплаты</span><div class="paychoice"><label class="opt"><input type="radio" name="pay" value="cash"${b.pay_type!=='card'?' checked':''}><b>💵 Наличными</b></label><label class="opt"><input type="radio" name="pay" value="card"${b.pay_type==='card'?' checked':''}><b>💳 Безналичная</b></label></div></div>`:''}
+    <label class="field"><span>Сотрудник</span><select name="staff"><option value="">—</option>${S.data.staff.map(x=>`<option value="${x.id}"${x.id===b.staff_id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+    ${b.status!=='pending'?`<label class="field"><span>Статус</span><select name="status"><option value="done"${b.status==='done'?' selected':''}>Выполнено</option><option value="cancelled"${b.status==='cancelled'?' selected':''}>Отказался</option><option value="pending">Ожидает</option></select></label>`:''}
+    <div class="actions"><button type="button" class="btn" data-act="closeModal">Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
+  m.addEventListener('mousedown', e=>{ if(e.target===m) S.render(); });
+};
+A.edChip = el => { el.closest('.chip').classList.toggle('on', el.checked); A.edCalc(el); };
+A.saveBookingEdit = async f => {
+  const b = S.data.bookings.find(x=>x.id===+f.dataset.id), { ids, lst, c } = edCalcNow(f);
+  if(!ids.length) throw new Error('Выберите хотя бы одну услугу');
+  if(payOn() && !f.gift?.checked && (+f.disc?.value||0) > lst) throw new Error('Скидка больше суммы услуг');
+  const old = new Map((b.services||[]).map(x=>[x.id,x]));
+  const svcs = ids.map(id=>{ const o=old.get(id), x=bySvc(id)||o; return o ? o : {id:x.id,name:x.name,category:x.category,price:x.price,...(payOn()&&x.pay!=null?{pay:x.pay}:{})}; });
+  const list = listSum(svcs), cc = calc(list, f.disc?.value, f.gift?.checked);
+  const staff_id = f.staff.value?+f.staff.value:null, status = f.status?f.status.value:b.status, pay_type = f.querySelector('[name=pay]:checked')?.value || b.pay_type || null;
+  const patch = { services:svcs, total:cc.total, staff_id, status, pay_type: status==='done'?pay_type:null, ...(payOn()?{discount:cc.disc, gift:!!f.gift?.checked}:{}) };
+  await db.update('bookings',b.id,patch); Object.assign(b,patch);
+  let o = S.data.orders.find(x=>x.booking_id===b.id);
+  if(status==='done'){
+    const od = { client_name:b.client_name, phone:b.phone, car:b.car, services:svcs, total:cc.total, staff_id, pay_type,
+      ...(payOn()?{discount:cc.disc, gift:!!f.gift?.checked, list_total:list, staff_earn:earnOf(svcs,staff_id)}:{}) };
+    if(o){ Object.assign(o, await db.update('orders',o.id,od)); } else S.data.orders.push(await db.insert('orders',{booking_id:b.id,...od}));
+  } else if(o){ await db.remove('orders',o.id); S.data.orders = S.data.orders.filter(x=>x.booking_id!==b.id); }
+  f.closest('.overlay').remove(); toast('Сохранено ✓'); S.render();
+};
 A.payCalc = el => {
   const f = el.closest('form'), b = S.data.bookings.find(x=>x.id===+f.dataset.id), gift = f.gift.checked; f.disc.disabled = gift;
   $('#paytot').textContent = money(calc(listSum(b.services), f.disc.value, gift).total);
@@ -549,7 +606,7 @@ function photoGrid(){
 }
 function cardBody(){
   const c=S.data.clients.find(x=>x.id===card.id), ks=carsOf(c.id), ed=ks.find(k=>k.id===card.edit);
-  return `<h3>${esc(c.name)}</h3><p class="muted">${esc(c.phone)}</p>
+  return `<div class="avrow" style="margin-bottom:4px">${ava(c,true)}<div><h3 style="margin:0">${esc(c.name)}</h3><p class="muted" style="margin:0">${esc(c.phone)}</p></div></div>
   <div class="cat">Автомобили</div>
   ${ks.length?ks.map(k=>`<div class="warow"><span><b>${esc(k.model)}</b> ${plateTag(k.plate)}</span><span class="row"><button class="btn sm" data-act="carEdit" data-id="${k.id}">Изменить</button>${isAdmin()?`<button class="btn sm danger" data-act="carDel" data-id="${k.id}">Удалить</button>`:''}</span></div>`).join(''):'<p class="muted small">Авто не указано</p>'}
   <form data-form="carSave" data-id="${ed?.id||''}" style="margin-top:10px" autocomplete="off"><div class="f2">
@@ -568,7 +625,7 @@ async function cardRefresh(){
   const box=$('#cardbox'); if(!box) return;
   const keep=$('#photocar')?.value; box.innerHTML=cardBody(); if(keep&&$('#photocar')) $('#photocar').value=keep;
   const need=S.data.client_photos.filter(p=>p.client_id===card.id && !card.urls[p.path]).map(p=>p.path);
-  if(need.length){ try{ Object.assign(card.urls, await db.photoUrls(need)); }catch(e){ toast(e.message,true); } const g=$('#photogrid'); if(g) g.innerHTML=photoGrid(); }
+  if(need.length){ try{ Object.assign(card.urls, await db.photoUrls(need)); }catch(e){ toast(e.message,true); } const g=$('#photogrid'); if(g) g.innerHTML=photoGrid(); avFill(); }
 }
 A.openCard = async el => {
   card.id=+el.dataset.id; card.edit=null; card.loading=true; const m=modal('<div id="cardbox"></div>'); m.firstElementChild.classList.add('wide'); cardRefresh();
