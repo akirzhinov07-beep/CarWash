@@ -70,7 +70,7 @@ const pad2 = n => String(n).padStart(2,'0');
 const toMin = t => +t.slice(0,2)*60 + +t.slice(3,5);
 const fromMin = m => pad2(Math.floor(m/60))+':'+pad2(m%60);
 const openM = () => toMin(cfg('open_time')), closeM = () => toMin(cfg('close_time')), stepM = () => +cfg('slot_step') || 30;
-const allowPast = () => cfg('allow_past') === true;
+const allowPast = () => true; // запись на прошедшее время разрешена всем
 function recDefaults(){
   const now=new Date(), today=dkey(now);
   if(rec.date && (allowPast() || rec.date>=today) && rec.time) return;
@@ -253,7 +253,6 @@ const settingsView = {
     return `<div class="head"><h2>Настройки</h2></div>
     ${S.data._settingsMissing?`<div class="card" style="margin-bottom:14px;border-color:var(--warn)"><b>Настройки ещё не подключены к базе.</b><p class="muted small" style="margin-top:6px">Откройте в репозитории файл <code>supabase/settings.sql</code>, вставьте в Supabase → SQL Editor и нажмите Run. Затем обновите страницу.</p></div>`:''}
     <div class="card" style="max-width:660px"><h3>Запись клиентов</h3>
-      <label class="check"><input type="checkbox" data-change="setCfg" data-key="allow_past"${allowPast()?' checked':''}><span>Разрешить запись на прошедшие даты</span></label>
       <p class="muted small" style="margin:2px 0 14px 31px">Когда включено, при записи появляется кнопка «Вчера», доступны любые прошлые даты и время. Действует для всех сотрудников.</p>
       <div class="f2"><label class="field"><span>Начало работы</span><input type="time" data-change="setCfg" data-key="open_time" value="${cfg('open_time')}"></label>
       <label class="field"><span>Конец (последняя запись)</span><input type="time" data-change="setCfg" data-key="close_time" value="${cfg('close_time')}"></label></div>
