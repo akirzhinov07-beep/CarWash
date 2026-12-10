@@ -391,6 +391,40 @@ A.saveBookingEdit = async f => {
   } else if(o){ await db.remove('orders',o.id); S.data.orders = S.data.orders.filter(x=>x.booking_id!==b.id); }
   f.closest('.overlay').remove(); toast('Сохранено ✓'); S.render();
 };
+/* --- админ: правка и удаление заказов (аналитика) --- */
+A.delOrder = async el => {
+  const o = S.data.orders.find(x=>x.id===+el.dataset.id); if(!o) return;
+  if(!confirm(`Удалить заказ «${o.client_name||''}, ${o.car||''}» на ${money(o.total)}?\nОн пропадёт из аналитики. Это нельзя отменить.`)) return;
+  await db.remove('orders',o.id); S.data.orders = S.data.orders.filter(x=>x.id!==o.id);
+  toast('Заказ удалён'); S.render();
+};
+A.editOrder = el => {
+  const o = S.data.orders.find(x=>x.id===+el.dataset.id); if(!o) return;
+  const have = new Set((o.services||[]).map(x=>x.id)), all = S.data.services.filter(x=>x.active||have.has(x.id));
+  const m = modal(`<h3>Изменить заказ</h3><p class="muted">${esc(o.client_name||'')} · ${esc(o.car||'')}</p>
+  <form data-form="saveOrderEdit" data-id="${o.id}">
+    <div class="cat">Услуги</div><div class="chips" style="margin-bottom:10px">${all.map(x=>`<label class="chip${have.has(x.id)?' on':''}" style="cursor:pointer"><input type="checkbox" name="svc" value="${x.id}" data-change="edChip"${have.has(x.id)?' checked':''} style="display:none">${esc(x.name)}<small>${money(x.price)}</small></label>`).join('')}</div>
+    ${payOn()?`<div class="f2"><label class="field"><span>Скидка, ₽</span><input name="disc" type="number" min="0" inputmode="numeric" value="${o.discount||''}" data-input="edCalc"${o.gift?' disabled':''}></label>
+      <label class="check" style="align-self:end;margin-bottom:12px"><input type="checkbox" name="gift" data-change="edCalc"${o.gift?' checked':''}><span>🎁 Мойка в подарок</span></label></div>`:''}
+    <div class="total"><span class="muted">Итого</span><b id="edtot" class="num">${money(o.total)}</b></div>
+    <div class="field"><span>Тип оплаты</span><div class="paychoice"><label class="opt"><input type="radio" name="pay" value="cash"${o.pay_type!=='card'?' checked':''}><b>💵 Наличными</b></label><label class="opt"><input type="radio" name="pay" value="card"${o.pay_type==='card'?' checked':''}><b>💳 Безналичная</b></label></div></div>
+    <label class="field"><span>Кто выполнил</span><select name="staff"><option value="">—</option>${S.data.staff.map(x=>`<option value="${x.id}"${x.id===o.staff_id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <div class="actions"><button type="button" class="btn" data-act="closeModal">Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
+  m.addEventListener('mousedown', e=>{ if(e.target===m) S.render(); });
+};
+A.saveOrderEdit = async f => {
+  const o = S.data.orders.find(x=>x.id===+f.dataset.id), { ids, lst } = edCalcNow(f);
+  if(!ids.length) throw new Error('Выберите хотя бы одну услугу');
+  if(payOn() && !f.gift?.checked && (+f.disc?.value||0) > lst) throw new Error('Скидка больше суммы услуг');
+  const old = new Map((o.services||[]).map(x=>[x.id,x]));
+  const svcs = ids.map(id=>{ const e=old.get(id), x=bySvc(id)||e; return e ? e : {id:x.id,name:x.name,category:x.category,price:x.price,...(payOn()&&x.pay!=null?{pay:x.pay}:{})}; });
+  const list = listSum(svcs), cc = calc(list, f.disc?.value, f.gift?.checked), staff_id = f.staff.value?+f.staff.value:null, pay_type = f.querySelector('[name=pay]:checked').value;
+  const patch = { services:svcs, total:cc.total, staff_id, pay_type, ...(payOn()?{discount:cc.disc, gift:!!f.gift?.checked, list_total:list, staff_earn:earnOf(svcs,staff_id)}:{}) };
+  Object.assign(o, await db.update('orders',o.id,patch));
+  const b = o.booking_id && S.data.orders.filter(x=>x.booking_id===o.booking_id).length===1 ? S.data.bookings.find(x=>x.id===o.booking_id) : null;
+  if(b){ const bp={ services:svcs, total:cc.total, staff_id, pay_type, ...(payOn()?{discount:cc.disc, gift:!!f.gift?.checked}:{}) }; await db.update('bookings',b.id,bp); Object.assign(b,bp); }
+  f.closest('.overlay').remove(); toast('Сохранено ✓'); S.render();
+};
 A.payCalc = el => {
   const f = el.closest('form'), b = S.data.bookings.find(x=>x.id===+f.dataset.id), gift = f.gift.checked; f.disc.disabled = gift;
   $('#paytot').textContent = money(calc(listSum(b.services), f.disc.value, gift).total);

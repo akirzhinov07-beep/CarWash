@@ -95,11 +95,11 @@ export const db = {
     return fill(out);
   },
   async loadClients(){
-    if(DEMO) return { clients:[...demo.clients], cars:[...demo.cars], _carsMissing:false };
+    if(DEMO) return { clients:[...demo.clients], cars:[...demo.cars], client_photos:[...(demo.client_photos||[])], _carsMissing:false };
     const c = await supa(), out = {};
-    const [cl, ca] = await Promise.all([fetchAll(c,'clients'), fetchAll(c,'cars')]);
+    const [cl, ca, ph] = await Promise.all([fetchAll(c,'clients'), fetchAll(c,'cars'), fetchAll(c,'client_photos')]);
     if(cl.error) throw new Error(cl.error.message);
-    out.clients = cl.data; out.cars = ca.error ? [] : ca.data; out._carsMissing = !!ca.error;
+    out.clients = cl.data; out.cars = ca.error ? [] : ca.data; out._carsMissing = !!ca.error; out.client_photos = ph.error ? [] : ph.data;
     return out;
   },
   async list(table){
