@@ -62,8 +62,7 @@ export const dashboardView = {
     <div class="grid g-rec" style="margin-top:14px"><div class="card"><h3>Выручка за 14 дней: зарплаты и остальной доход</h3><div class="chartbox"><canvas id="c1"></canvas></div></div>
     <div class="card"><h3>Ближайшие записи</h3>${pend.length?pend.slice(0,7).map(b=>`<div class="row" style="justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)"><span><b>${new Date(b.starts_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</b> ${esc(b.car)}</span><span class="muted small">${esc(b.client_name)}</span></div>`).join(''):'<div class="empty">На сегодня записей нет</div>'}</div></div>
     <div class="card" style="margin-top:14px"><h3>Свободные окна сегодня</h3>
-      <div class="row" style="justify-content:space-between;align-items:center"><div class="chips">${wins.length?wins.map(w=>`<span class="pill p-ok">${w.from}–${w.to}</span>`).join(''):'<span class="muted">Свободных окон на сегодня нет</span>'}</div>
-      <button class="btn wa" data-act="waOpen">${icon('chat')}Оповестить в WhatsApp</button></div></div>`;
+      <div class="row" style="justify-content:space-between;align-items:center"><div class="chips">${wins.length?wins.map(w=>`<span class="pill p-ok">${w.from}–${w.to}</span>`).join(''):'<span class="muted">Свободных окон на сегодня нет</span>'}</div></div></div>`;
   },
   after(){ kill(); animateKpis(); document.querySelectorAll('[data-n]').forEach(el=>countUp(el,+el.dataset.count,v=>String(Math.round(v))));
     const e=day0(new Date()), s=new Date(e); s.setDate(s.getDate()-13); waitChart(()=>revChart($('#c1'), perDay(inRange([s,new Date(e.getTime()+864e5-1)]),[s,e]))); }

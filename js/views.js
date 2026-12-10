@@ -18,7 +18,7 @@ export const NAV = [
 ];
 const digits = p => String(p||'').replace(/\D/g,'').replace(/^8(?=\d{10}$)/,'7');
 const isAdmin = () => S.user.role==='admin';
-const hasMk = () => !S.data.clients.length || 'marketing_ok' in S.data.clients[0];
+const hasMk = () => false; // оповещения в WhatsApp отключены, согласия в форме не показываем
 const waLink = (phone,text='') => digits(phone).length===11 ? `<a class="waicon" title="Написать в WhatsApp" aria-label="WhatsApp" href="https://wa.me/${digits(phone)}${text?'?text='+encodeURIComponent(text):''}" target="_blank" rel="noopener">${icon('chat')}</a>` : '';
 const carsOn = () => !S.data._carsMissing;
 let _ci = null; // индекс авто по клиенту (чтобы список из тысяч клиентов не тормозил)
@@ -185,12 +185,10 @@ async function avFill(){
 function clBody(){
   const all = clList(), shown = all.slice(0, cl.limit), st = isAdmin() ? ordStat() : null;
   const rows = shown.length ? shown.map(c=>{ const [n,sum]=st?(st.get(digits(c.phone))||[0,0]):[0,0]; return `<tr><td><span class="avrow">${ava(c)}<b>${esc(c.name)}</b></span></td><td>${esc(c.phone)}${waLink(c.phone)}</td><td>${carsText(c)}</td><td class="muted">${esc(c.note||'')}</td>
-    <td><input type="checkbox" title="Согласие на сообщения" data-change="togConsent" data-id="${c.id}"${c.marketing_ok?' checked':''}${hasMk()?'':' disabled'}></td>
     ${isAdmin()?`<td class="num">${n}</td><td class="num">${money(sum)}</td>`:''}<td class="right" style="white-space:nowrap">${cardBtn(c)}${isAdmin()?`<button class="btn sm" data-act="editClient" data-id="${c.id}">Изменить</button>`:''}</td></tr>`; }).join('')
     : `<tr><td colspan="8" class="empty">Никого не найдено</td></tr>`;
   const cards = shown.length ? shown.map(c=>`<div class="mcard"><div class="mrow"><span class="avrow">${ava(c)}<b>${esc(c.name)}</b></span><span class="row">${cardBtn(c)}${isAdmin()?`<button class="btn sm" data-act="editClient" data-id="${c.id}">Изменить</button>`:''}</span></div>
-    <div><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${waLink(c.phone)}</div><div>${carsText(c)}</div>
-    <label class="check" style="margin:4px 0"><input type="checkbox" data-change="togConsent" data-id="${c.id}"${c.marketing_ok?' checked':''}${hasMk()?'':' disabled'}><span class="small">Согласен на сообщения</span></label>${c.note?`<div class="muted small">${esc(c.note)}</div>`:''}</div>`).join('') : '<div class="card empty">Никого не найдено</div>';
+    <div><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${waLink(c.phone)}</div><div>${carsText(c)}</div>${c.note?`<div class="muted small">${esc(c.note)}</div>`:''}</div>`).join('') : '<div class="card empty">Никого не найдено</div>';
   const foot = all.length ? `<div class="clfoot"><span class="muted small">Показано ${shown.length} из ${all.length}${all.length>shown.length?'. Остальных найдите через поиск.':''}</span>${all.length>shown.length?'<button class="btn" data-act="clMore">Показать ещё</button>':''}</div>` : '';
   return { rows, cards, foot };
 }
@@ -200,7 +198,7 @@ const clientsView = {
   html(){ return `${S.data._carsMissing?'<div class="card" style="margin-bottom:14px;border-color:var(--warn)"><b>Фото и несколько авто ещё не подключены.</b><p class="muted small" style="margin-top:6px">Откройте в репозитории файл <code>supabase/cars.sql</code>, вставьте в Supabase → SQL Editor и нажмите Run. Затем обновите страницу.</p></div>':''}<div class="head"><h2>Клиенты</h2><div class="row">${isAdmin()&&carsOn()?'<button class="btn" data-act="impOpen">Импорт контактов</button>':''}<button class="btn primary" data-act="newClient">+ Новый клиент</button></div></div>
     <input data-input="clSearch" placeholder="ФИО, телефон, авто или 3 цифры гос. номера" value="${esc(cl.q)}" style="margin-bottom:14px;max-width:460px">
     ${(()=>{ cl.b=S.data._clientsLoading?{rows:'<tr><td colspan="8" class="empty">Загружаем клиентов…</td></tr>',cards:'<div class="card empty">Загружаем клиентов…</div>',foot:''}:clBody(); return ''; })()}<div class="mcards" id="clcards">${cl.b.cards}</div>
-    <div class="tablewrap dtonly"><table><thead><tr><th>Клиент</th><th>Телефон</th><th>Авто</th><th>Заметка</th><th title="Согласие на сообщения">Рассылка</th>${isAdmin()?'<th>Визитов</th><th>Потрачено</th>':''}<th></th></tr></thead><tbody id="clrows">${cl.b.rows}</tbody></table></div><div id="clfoot">${cl.b.foot}</div>`; }
+    <div class="tablewrap dtonly"><table><thead><tr><th>Клиент</th><th>Телефон</th><th>Авто</th><th>Заметка</th>${isAdmin()?'<th>Визитов</th><th>Потрачено</th>':''}<th></th></tr></thead><tbody id="clrows">${cl.b.rows}</tbody></table></div><div id="clfoot">${cl.b.foot}</div>`; }
 };
 
 /* ================= УСЛУГИ / СОТРУДНИКИ ================= */
