@@ -2,7 +2,7 @@ import { S, $, esc, money, dt, dkey, countUp, freeWindows, icon, lib, toast } fr
 
 const PAYN = { cash:'Наличными', card:'Безналичная' };
 const sname = id => S.data.staff.find(s=>s.id===id)?.name || 'Не указан';
-const A = { range:'month', from:'', to:'', tab:'overview', sup:false };
+const A = { dash:'cal', range:'month', from:'', to:'', tab:'overview', sup:false };
 const charts = [];
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const day0 = d => { d=new Date(d); d.setHours(0,0,0,0); return d; };
@@ -15,6 +15,8 @@ function period(){
   if(A.range==='today') return [day0(now), end];
   if(A.range==='week'){ const s=day0(now); s.setDate(s.getDate()-6); return [s,end]; }
   if(A.range==='month') return [new Date(now.getFullYear(),now.getMonth(),1), end];
+  if(A.range==='d30'){ const s=day0(now); s.setDate(s.getDate()-29); return [s,end]; }
+  if(A.range==='prev') return [new Date(now.getFullYear(),now.getMonth()-1,1), new Date(now.getFullYear(),now.getMonth(),1,0,0,0,-1)];
   if(A.range==='custom' && A.from && A.to) return [day0(A.from), new Date(day0(A.to).getTime()+864e5-1)];
   return [new Date(now.getFullYear(),now.getMonth(),1), end];
 }
@@ -49,14 +51,21 @@ const animateKpis = () => document.querySelectorAll('[data-count]').forEach(el=>
 const waitChart = fn => { const tab=S.tab; lib('chart').then(()=>{ if(S.tab===tab) fn(); }).catch(e=>toast(e.message,true)); };
 
 /* ---------- ГЛАВНАЯ ---------- */
+function dashPeriod(now){
+  const end = new Date(day0(now).getTime()+864e5-1);
+  if(A.dash==='d30'){ const s=day0(now); s.setDate(s.getDate()-29); return [s,end]; }
+  if(A.dash==='prev') return [new Date(now.getFullYear(),now.getMonth()-1,1), new Date(now.getFullYear(),now.getMonth(),1,0,0,0,-1)];
+  return [new Date(now.getFullYear(),now.getMonth(),1), end];
+}
 export const dashboardView = {
   html(){
-    const now=new Date(), today=inRange([day0(now),new Date(day0(now).getTime()+864e5-1)]), mon=inRange([new Date(now.getFullYear(),now.getMonth(),1),now]);
+    const now=new Date(), today=inRange([day0(now),new Date(day0(now).getTime()+864e5-1)]), mon=inRange(dashPeriod(now));
     const pend=S.data.bookings.filter(b=>b.status==='pending'&&dkey(b.starts_at)===dkey(now)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
     const t=sum(today), m=sum(mon);
     const wins = freeWindows(dkey(now));
     return `<div class="head"><h2>Главная</h2><span class="muted">${now.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</span></div>
-    <div class="grid g4 stagger">${kpi('Выручка сегодня',t.rev,1)}${kpi('Выручка за месяц',m.rev,1)}
+    <div class="grid g4 stagger">${kpi('Выручка сегодня',t.rev,1)}<div class="card kpi"><span class="lbl">Выручка</span><b data-count="${m.rev}">${money(m.rev)}</b>
+        <div class="seg" style="margin-top:8px">${[['cal','Этот месяц'],['prev','Прошлый'],['d30','30 дней']].map(([k,l])=>`<button class="${A.dash===k?'on':''}" data-act="dashRange" data-r="${k}">${l}</button>`).join('')}</div></div>
       <div class="card kpi"><span class="lbl">Заказов сегодня</span><b data-count="${t.n}" data-n="1">${t.n}</b></div>
       <div class="card kpi"><span class="lbl">Ждут сегодня</span><b>${pend.length}</b></div></div>
     <div class="grid g-rec" style="margin-top:14px"><div class="card"><h3>Выручка за 14 дней: зарплаты и остальной доход</h3><div class="chartbox"><canvas id="c1"></canvas></div></div>
@@ -93,7 +102,7 @@ export const analyticsView = {
   html(){ const [a,b]=period();
     return `<div class="head"><h2>Аналитика</h2><button class="btn" data-act="xlsx">⬇ Скачать Excel</button></div>
     <div class="row" style="margin-bottom:16px">
-      <div class="seg">${[['today','Сегодня'],['week','7 дней'],['month','Месяц'],['custom','Период']].map(([k,l])=>`<button class="${A.range===k?'on':''}" data-act="range" data-r="${k}">${l}</button>`).join('')}</div>
+      <div class="seg">${[['today','Сегодня'],['week','7 дней'],['d30','30 дней'],['month','Этот месяц'],['prev','Прошлый месяц'],['custom','Период']].map(([k,l])=>`<button class="${A.range===k?'on':''}" data-act="range" data-r="${k}">${l}</button>`).join('')}</div>
       ${A.range==='custom'?`<input type="date" id="df" value="${A.from}" data-change="aDate" style="width:auto"><input type="date" id="dtt" value="${A.to}" data-change="aDate" style="width:auto">`:`<span class="muted small">${a.toLocaleDateString('ru-RU')} — ${b.toLocaleDateString('ru-RU')}</span>`}
       <label class="check"><input type="checkbox" data-change="aSup"${A.sup?' checked':''}><span>Включить расходники в аналитику</span></label>
       <div class="seg" style="margin-left:auto"><button class="${A.tab==='overview'?'on':''}" data-act="atab" data-t="overview">Обзор</button><button class="${A.tab==='orders'?'on':''}" data-act="atab" data-t="orders">Заказы</button></div></div>
@@ -103,6 +112,7 @@ export const analyticsView = {
 };
 export function registerActions(act){
 act.range = el => { A.range=el.dataset.r; if(A.range==='custom'&&!A.from){ const n=new Date(); A.to=dkey(n); n.setDate(n.getDate()-13); A.from=dkey(n);} S.render(); };
+act.dashRange = el => { A.dash=el.dataset.r; S.render(); };
 act.aSup = el => { A.sup = el.checked; S.render(); };
 act.atab = el => { A.tab=el.dataset.t; S.render(); };
 act.aDate = () => { A.from=$('#df').value; A.to=$('#dtt').value; S.render(); };

@@ -268,3 +268,4 @@ html.lite .head{background:var(--bg)}
 .ava.big{width:56px;height:56px;font-size:22px}
 .ava img{width:100%;height:100%;object-fit:cover;display:block}
 .cl-link{color:inherit;text-decoration:underline;text-decoration-color:var(--brand);text-underline-offset:3px}
+.kpi .seg button{padding:0 9px;min-height:32px;font-size:13px}
